@@ -485,6 +485,24 @@
       background: rgba(63, 107, 96, 0.10);
       border: 1px solid var(--line);
     }
+
+    .backup {
+      display: flex;
+      justify-content: center;
+      gap: 22px;
+      margin: 36px 0 6px;
+    }
+
+    .backup button, .backup label {
+      padding: 6px 2px;
+      border: 0;
+      border-bottom: 1px solid var(--line-strong);
+      background: none;
+      color: var(--muted);
+      font: 13px/1.4 var(--sans);
+      letter-spacing: 0.02em;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -497,6 +515,12 @@
 
     <main class="list" id="list"></main>
     <p class="empty" id="empty" hidden></p>
+
+    <div class="backup">
+      <button type="button" id="expBtn">Сохранить копию</button>
+      <label for="impFile">Загрузить копию</label>
+      <input type="file" id="impFile" accept="application/json,.json" hidden>
+    </div>
   </div>
 
   <button class="fab" id="fab" aria-label="Добавить">+</button>
@@ -828,6 +852,51 @@
         }
         save();
         render();
+      });
+
+
+      var expBtn = document.getElementById("expBtn");
+      var impFile = document.getElementById("impFile");
+
+      expBtn.addEventListener("click", function () {
+        var data = { app: "lists", version: 1, exportedAt: new Date().toISOString(), items: state.items };
+        var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+        var a = document.createElement("a");
+        var d = new Date();
+        var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+        a.href = URL.createObjectURL(blob);
+        a.download = "spiski-" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + ".json";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+        toast("Копия сохранена");
+      });
+
+      impFile.addEventListener("change", function () {
+        var f = impFile.files && impFile.files[0];
+        if (!f) return;
+        var r = new FileReader();
+        r.onload = function () {
+          try {
+            var data = JSON.parse(r.result);
+            var arr = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : null);
+            if (!arr) throw new Error("bad");
+            arr = arr.filter(function (it) { return it && it.title; });
+            if (!window.confirm("Заменить текущие записи копией? Записей в копии: " + arr.length)) { impFile.value = ""; return; }
+            state.items = arr.map(function (it) {
+              if (!it.id) it.id = String(Date.now()) + Math.random().toString(36).slice(2, 7);
+              return it;
+            });
+            save();
+            render();
+            toast("Копия загружена");
+          } catch (e) {
+            toast("Не удалось прочитать файл");
+          }
+          impFile.value = "";
+        };
+        r.readAsText(f);
       });
 
       setSection("buy");
