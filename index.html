@@ -503,7 +503,12 @@
       letter-spacing: 0.02em;
       cursor: pointer;
     }
-  </style>
+  
+    .bk-wrap { display: flex; justify-content: center; gap: 22px; margin: 30px 0 26px; font-size: 13px; line-height: 1.4; }
+    .bk-wrap button, .bk-wrap label { padding: 5px 2px; border: 0; border-bottom: 1px solid currentColor; background: none; color: inherit; opacity: 0.62; font: inherit; letter-spacing: 0.02em; cursor: pointer; }
+    .bk-toast { position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 10px); z-index: 999; padding: 11px 18px; border-radius: 999px; background: #1f2d27; color: #f4f0e6; font: 14px/1.3 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease; white-space: nowrap; }
+    .bk-toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
 </head>
 <body>
   <div class="wrap">
@@ -855,49 +860,73 @@
       });
 
 
-      var expBtn = document.getElementById("expBtn");
-      var impFile = document.getElementById("impFile");
 
-      expBtn.addEventListener("click", function () {
-        var data = { app: "lists", version: 1, exportedAt: new Date().toISOString(), items: state.items };
-        var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-        var a = document.createElement("a");
-        var d = new Date();
-        var pad = function (n) { return (n < 10 ? "0" : "") + n; };
-        a.href = URL.createObjectURL(blob);
-        a.download = "spiski-" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + ".json";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
-        toast("Копия сохранена");
-      });
+(function () {
+  var KEYS = ["finance-simple-v1", "habits-v1", "princess.lists.v1"];
+  var btn = document.getElementById("bkExp") || document.getElementById("expBtn");
+  var file = document.getElementById("bkImp") || document.getElementById("impFile");
+  if (!btn || !file) return;
 
-      impFile.addEventListener("change", function () {
-        var f = impFile.files && impFile.files[0];
-        if (!f) return;
-        var r = new FileReader();
-        r.onload = function () {
-          try {
-            var data = JSON.parse(r.result);
-            var arr = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : null);
-            if (!arr) throw new Error("bad");
-            arr = arr.filter(function (it) { return it && it.title; });
-            if (!window.confirm("Заменить текущие записи копией? Записей в копии: " + arr.length)) { impFile.value = ""; return; }
-            state.items = arr.map(function (it) {
-              if (!it.id) it.id = String(Date.now()) + Math.random().toString(36).slice(2, 7);
-              return it;
-            });
-            save();
-            render();
-            toast("Копия загружена");
-          } catch (e) {
-            toast("Не удалось прочитать файл");
-          }
-          impFile.value = "";
-        };
-        r.readAsText(f);
-      });
+  function toast(text) {
+    var t = document.getElementById("bkToast");
+    if (!t) { t = document.createElement("div"); t.id = "bkToast"; t.className = "bk-toast"; document.body.appendChild(t); }
+    t.textContent = text;
+    t.classList.add("show");
+    clearTimeout(t._tm);
+    t._tm = setTimeout(function () { t.classList.remove("show"); }, 2200);
+  }
+
+  btn.addEventListener("click", function () {
+    var data = {};
+    KEYS.forEach(function (k) {
+      var v = localStorage.getItem(k);
+      if (v !== null) { try { data[k] = JSON.parse(v); } catch (e) { data[k] = v; } }
+    });
+    var out = { app: "nk-sites", version: 2, exportedAt: new Date().toISOString(), data: data };
+    var blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    var d = new Date();
+    var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    a.href = URL.createObjectURL(blob);
+    a.download = "kopiya-" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+    toast("Копия сохранена");
+  });
+
+  file.addEventListener("change", function () {
+    var f = file.files && file.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var obj = JSON.parse(r.result);
+        if (obj && obj.data && typeof obj.data === "object") {
+          var keys = Object.keys(obj.data);
+          if (!window.confirm("Заменить данные всех трёх сайтов копией? Записей в файле: " + keys.length + " раздела(ов).")) { file.value = ""; return; }
+          keys.forEach(function (k) {
+            if (KEYS.indexOf(k) < 0) return;
+            localStorage.setItem(k, typeof obj.data[k] === "string" ? obj.data[k] : JSON.stringify(obj.data[k]));
+          });
+          toast("Загружено, обновляю…");
+          setTimeout(function () { location.reload(); }, 700);
+        } else if (obj && (Array.isArray(obj) || Array.isArray(obj.items))) {
+          var arr = Array.isArray(obj) ? obj : obj.items;
+          if (!window.confirm("Заменить записи «Принцессы» копией? Записей: " + arr.length)) { file.value = ""; return; }
+          localStorage.setItem("princess.lists.v1", JSON.stringify({ items: arr }));
+          toast("Загружено, обновляю…");
+          setTimeout(function () { location.reload(); }, 700);
+        } else {
+          toast("Это не файл копии");
+        }
+      } catch (e) { toast("Не удалось прочитать файл"); }
+      file.value = "";
+    };
+    r.readAsText(f);
+  });
+})();
 
       setSection("buy");
     })();
