@@ -426,6 +426,65 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
+
+    .forest {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 230px;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.9;
+    }
+
+    .forest svg { display: block; width: 100%; height: 100%; }
+
+    .icon-pick {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      max-height: 148px;
+      overflow-y: auto;
+      padding: 2px 2px 4px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .icon-opt {
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #ffffff;
+      font-size: 22px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-opt.sel {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      transform: scale(1.08);
+    }
+
+    .emoji-thumb {
+      width: 64px;
+      height: 64px;
+      flex: 0 0 64px;
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      line-height: 1;
+      background: rgba(63, 107, 96, 0.10);
+      border: 1px solid var(--line);
+    }
   </style>
 </head>
 <body>
@@ -461,6 +520,8 @@
     </button>
   </nav>
 
+  <div class="forest" aria-hidden="true"><svg viewBox="0 0 1440 220" preserveAspectRatio="none"><path d="M-66 220 L-32 140 L2 220 Z M-12 220 L17 117 L46 220 Z M47 220 L72 119 L96 220 Z M112 220 L138 145 L163 220 Z M167 220 L193 100 L218 220 Z M203 220 L243 112 L282 220 Z M268 220 L308 126 L347 220 Z M319 220 L348 98 L376 220 Z M378 220 L407 142 L435 220 Z M447 220 L481 139 L514 220 Z M498 220 L531 127 L563 220 Z M542 220 L570 146 L597 220 Z M613 220 L643 124 L672 220 Z M667 220 L696 122 L724 220 Z M729 220 L757 108 L784 220 Z M767 220 L806 118 L844 220 Z M826 220 L866 132 L905 220 Z M867 220 L904 124 L940 220 Z M936 220 L961 120 L985 220 Z M996 220 L1030 104 L1063 220 Z M1055 220 L1091 131 L1126 220 Z M1107 220 L1139 115 L1170 220 Z M1169 220 L1201 93 L1232 220 Z M1216 220 L1252 146 L1287 220 Z M1269 220 L1307 90 L1344 220 Z M1317 220 L1352 126 L1386 220 Z" fill="rgba(96,128,110,0.14)"/><path d="M-81 220 L-34 71 L13 220 Z M7 220 L59 104 L110 220 Z M106 220 L152 84 L197 220 Z M166 220 L209 119 L251 220 Z M251 220 L303 115 L354 220 Z M334 220 L369 103 L403 220 Z M425 220 L479 68 L532 220 Z M502 220 L544 117 L585 220 Z M564 220 L619 111 L673 220 Z M642 220 L694 109 L745 220 Z M720 220 L764 55 L807 220 Z M817 220 L862 95 L906 220 Z M873 220 L927 117 L980 220 Z M970 220 L1009 65 L1047 220 Z M1067 220 L1118 57 L1168 220 Z M1139 220 L1190 79 L1240 220 Z M1191 220 L1244 86 L1296 220 Z M1274 220 L1328 55 L1381 220 Z" fill="rgba(62,96,82,0.16)"/></svg></div>
+
   <div class="sheet" id="sheet" role="dialog" aria-modal="true">
     <div class="panel">
       <h2 id="sheetTitle">Купить</h2>
@@ -476,6 +537,10 @@
         <div class="field">
           <label for="fLink" id="fLinkLabel">Ссылка</label>
           <input type="text" id="fLink" placeholder="https://…">
+        </div>
+        <div class="field">
+          <label>Значок</label>
+          <div class="icon-pick" id="iconPick"></div>
         </div>
         <div class="field">
           <label>Фото</label>
@@ -512,6 +577,7 @@
       var state = load();
       var current = "buy";
       var photo = null;
+      var iconSel = null;
 
       var listEl = document.getElementById("list");
       var emptyEl = document.getElementById("empty");
@@ -527,6 +593,7 @@
       var fFile = document.getElementById("fFile");
       var preview = document.getElementById("preview");
       var clearPhoto = document.getElementById("clearPhoto");
+      var iconPick = document.getElementById("iconPick");
       var toastEl = document.getElementById("toast");
       var toastTimer = null;
 
@@ -582,6 +649,17 @@
         try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return url; }
       }
 
+      var ICONS = ["🌿","🌲","🌳","🍃","🌱","☘️","🍀","🪵","🍄","🌾","🌊","🏞️","🌫️","☁️","🌧️","🌙","✨","⭐️","🕊️","🦋","🐞","🐌","🐿️","🦌","🦔","🪺","🪶","🪻","🌼","🌸","💐","🪴","🕯️","📖","📚","📜","✉️","🖋️","🔖","☕️","🍵","🍯","🧺","🧸","🎧","🎬","💄","🧴","👗","👠","👜","🛍️","🏠","✈️","🧳","🎁","💌","🫧"];
+
+      function renderIcons() {
+        var html = '<button type="button" class="icon-opt' + (iconSel ? "" : " sel") + '" data-icon="">∅</button>';
+        for (var i = 0; i < ICONS.length; i++) {
+          var ic = ICONS[i];
+          html += '<button type="button" class="icon-opt' + (iconSel === ic ? " sel" : "") + '" data-icon="' + ic + '">' + ic + '</button>';
+        }
+        iconPick.innerHTML = html;
+      }
+
       function render() {
         var sec = section(current);
         titleEl.textContent = sec.title;
@@ -607,7 +685,7 @@
           }
           html +=
             '<article class="card' + (it.done ? ' done' : '') + '" data-id="' + it.id + '">' +
-              (it.img ? '<img class="thumb" src="' + it.img + '" alt="">' : '') +
+              (it.img ? '<img class="thumb" src="' + it.img + '" alt="">' : (it.icon ? '<div class="emoji-thumb">' + esc(it.icon) + '</div>' : '')) +
               '<div class="body">' +
                 '<h3>' + esc(it.title) + '</h3>' +
                 (it.note ? '<p class="note">' + esc(it.note) + '</p>' : '') +
@@ -640,6 +718,8 @@
         fLinkLabel.textContent = sec.linkLabel;
         fLink.placeholder = sec.linkPlaceholder;
         photo = null;
+        iconSel = null;
+        renderIcons();
         preview.classList.remove("show");
         clearPhoto.classList.remove("show");
         form.reset();
@@ -693,6 +773,13 @@
         }).catch(function () { toast("Не получилось открыть фото"); });
       });
 
+      iconPick.addEventListener("click", function (e) {
+        var b = e.target.closest(".icon-opt");
+        if (!b) return;
+        iconSel = b.getAttribute("data-icon") || null;
+        renderIcons();
+      });
+
       clearPhoto.addEventListener("click", function () {
         photo = null;
         fFile.value = "";
@@ -714,6 +801,7 @@
           link: raw && !isArticle ? raw : "",
           article: isArticle ? raw : "",
           img: photo || "",
+          icon: iconSel || "",
           done: false,
           ts: Date.now()
         });
